@@ -1,0 +1,223 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="theme-color" content="#101014">
+
+    <title>Friendship Quiz</title>
+
+    <link rel="stylesheet" href="style.css">
+
+    <script src="https://telegram.org/js/telegram-web-app.js"></script>
+</head>
+<body>
+
+    <main class="app">
+
+        <header class="header">
+            <div class="logo">FQ</div>
+            <div class="header-text">
+                <h1>Friendship Quiz</h1>
+                <p>Насколько хорошо тебя знают?</p>
+            </div>
+        </header>
+
+        <!-- ГЛАВНОЕ МЕНЮ -->
+        <section id="homeScreen">
+
+            <section class="welcome">
+                <span class="welcome-label">WELCOME</span>
+                <h2>Проверь свою дружбу.</h2>
+                <p>
+                    Создай тест о себе и узнай,
+                    кто из друзей знает тебя лучше.
+                </p>
+            </section>
+
+            <div class="menu">
+
+                <button class="menu-card primary" id="createBtn">
+                    <span class="card-icon">✦</span>
+                    <span class="card-content">
+                        <strong>Создать тест</strong>
+                        <small>Создай тест о себе</small>
+                    </span>
+                    <span class="arrow">→</span>
+                </button>
+
+                <button class="menu-card" id="statsBtn">
+                    <span class="card-icon">▤</span>
+                    <span class="card-content">
+                        <strong>Статистика</strong>
+                        <small>Посмотри результаты</small>
+                    </span>
+                    <span class="arrow">→</span>
+                </button>
+
+                <button class="menu-card" id="rankingBtn">
+                    <span class="card-icon">♛</span>
+                    <span class="card-content">
+                        <strong>Рейтинг</strong>
+                        <small>Кто знает тебя лучше всех</small>
+                    </span>
+                    <span class="arrow">→</span>
+                </button>
+
+            </div>
+        </section>
+
+        <!-- СОЗДАНИЕ ТЕСТА -->
+        <section id="createScreen" class="hidden">
+
+            <button class="back-button" id="backBtn">← Назад</button>
+
+            <div class="page-heading">
+                <span class="welcome-label">CREATE QUIZ</span>
+                <h2>Создай свой тест</h2>
+                <p>Выбери вопросы, которые лучше всего описывают тебя.</p>
+            </div>
+
+            <div id="builder">
+
+                <div class="info-card">
+                    <strong>10 вопросов</strong>
+                    <p>
+                        Тебе будут случайным образом предложены вопросы.
+                        Выбери ответы, которые описывают тебя.
+                    </p>
+                </div>
+
+                <button class="start-button" id="startCreateBtn">
+                    Начать создание →
+                </button>
+
+            </div>
+
+            <div id="questionFlow" class="hidden"></div>
+
+        </section>
+
+        <!-- СТАТИСТИКА -->
+        <section id="statsScreen" class="hidden">
+
+            <button class="back-button" id="backStatsBtn">← Назад</button>
+
+            <div class="page-heading">
+                <h2>Моя статистика</h2>
+                <p>Результаты твоих тестов</p>
+            </div>
+
+            <div class="stats-grid">
+
+                <div class="stat-card">
+                    <h3 id="testsCreated">0</h3>
+                    <p>Создано тестов</p>
+                </div>
+
+                <div class="stat-card">
+                    <h3 id="totalAttempts">0</h3>
+                    <p>Прохождений</p>
+                </div>
+
+                <div class="stat-card">
+                    <h3 id="averageScore">—</h3>
+                    <p>Средний результат</p>
+                </div>
+
+                <div class="stat-card">
+                    <h3 id="bestScore">—</h3>
+                    <p>Лучший результат</p>
+                </div>
+
+            </div>
+
+            <div class="stats-history">
+                <h3>Последние прохождения</h3>
+                <div id="statsHistory">
+                    <p class="empty-stats">Загрузка...</p>
+                </div>
+            </div>
+
+            <div class="stats-history">
+                <h3>Мои тесты</h3>
+                <div id="myTests">
+                    <p class="empty-stats">Загрузка...</p>
+                </div>
+            </div>
+
+        </section>
+
+        <!-- РЕЙТИНГ -->
+        <section id="rankingScreen" class="hidden">
+
+            <button class="back-button" id="backRankingBtn">← Назад</button>
+
+            <div class="page-heading">
+                <h2>Рейтинг</h2>
+                <p>Кто лучше всех знает тебя и как ты знаешь друзей</p>
+            </div>
+
+            <div class="stats-history">
+                <h3>Кто знает тебя лучше</h3>
+                <div id="rankingFriends">
+                    <p class="empty-stats">Загрузка...</p>
+                </div>
+            </div>
+
+            <div class="stats-history">
+                <h3>Как ты знаешь друзей</h3>
+                <div id="rankingMine">
+                    <p class="empty-stats">Загрузка...</p>
+                </div>
+            </div>
+
+        </section>
+
+        <!-- ПРОХОЖДЕНИЕ ТЕСТА ПО ССЫЛКЕ -->
+        <section id="participantScreen" class="hidden">
+
+            <div class="page-heading">
+                <h2>Тест дружбы</h2>
+                <p id="creatorName">Загрузка...</p>
+            </div>
+
+            <div id="participantFlow" class="hidden">
+
+                <p class="progress-text" id="participantProgress">
+                    Вопрос 1 из 10
+                </p>
+
+                <div class="progress-track">
+                    <div class="progress-fill" id="participantProgressFill"
+                         style="width: 10%">
+                    </div>
+                </div>
+
+                <h2 class="question-title" id="participantQuestion">
+                    Здесь появится вопрос
+                </h2>
+
+                <div id="participantOptions"></div>
+
+                <button class="start-button" id="participantNextBtn" disabled>
+                    Следующий вопрос →
+                </button>
+
+            </div>
+
+            <div id="participantFinish" class="hidden"></div>
+
+        </section>
+
+        <footer>
+            <p>FRIENDSHIP QUIZ © 2026</p>
+        </footer>
+
+    </main>
+
+    <script src="config.js"></script>
+    <script src="questions.js"></script>
+    <script src="app.js"></script>
+</body>
+</html>
