@@ -9,6 +9,14 @@ if (tg) {
     tg.expand();
 }
 
+// Подключаем дополнительные стили (темы и новые элементы)
+(function loadExtraStyles() {
+    const link = document.createElement("link");
+    link.rel = "stylesheet";
+    link.href = "extra.css";
+    document.head.appendChild(link);
+})();
+
 // Уведомления
 function notify(message) {
     if (tg && tg.showAlert) {
@@ -94,6 +102,279 @@ function formatDate(iso) {
     return d.toLocaleDateString("ru-RU", { day: "numeric", month: "short" });
 }
 
+// Открыть окно «Поделиться» в Telegram
+function shareToTelegram(url, text) {
+
+    const shareUrl =
+        "https://t.me/share/url?url=" + encodeURIComponent(url) +
+        "&text=" + encodeURIComponent(text);
+
+    if (tg && tg.openTelegramLink) {
+        tg.openTelegramLink(shareUrl);
+    } else {
+        window.open(shareUrl, "_blank");
+    }
+}
+
+// ========================================
+// ПЛАТНЫЕ ФУНКЦИИ И ТЕМЫ ОФОРМЛЕНИЯ
+// ========================================
+
+const THEMES = [
+    { id: "violet", name: "Фиолетовая", color: "#a78bfa" },
+    { id: "ocean", name: "Океан", color: "#38bdf8" },
+    { id: "sunset", name: "Закат", color: "#fb923c" },
+    { id: "mint", name: "Мята", color: "#4ade80" }
+];
+
+const PRODUCT_INFO = {
+    themes: {
+        title: "Темы оформления",
+        text: "Навсегда: 3 дополнительные цветовые темы приложения."
+    },
+    stats: {
+        title: "Расширенная статистика",
+        text: "Навсегда: график баллов друзей и разбор вопросов, где они ошибаются чаще всего."
+    }
+};
+
+// Что куплено и сколько стоит (приходит с сервера)
+let me = {
+    owned: { themes: false, stats: false },
+    prices: { themes: 10, stats: 25 }
+};
+
+let selectedTheme = "violet";
+let shopRow = null;
+
+function readSavedTheme() {
+
+    try {
+        const saved = localStorage.getItem("fq_theme");
+        if (THEMES.some(t => t.id === saved)) return saved;
+    } catch (error) {
+        // Хранилище недоступно — используем стандартную тему
+    }
+
+    return "violet";
+}
+
+function saveTheme(id) {
+
+    try {
+        localStorage.setItem("fq_theme", id);
+    } catch (error) {
+        // Тема просто не запомнится
+    }
+}
+
+// Применяем тему: дополнительные темы только после покупки
+function paintTheme() {
+
+    const id = (me.owned.themes || selectedTheme === "violet") ? selectedTheme : "violet";
+
+    if (id === "violet") {
+        document.documentElement.removeAttribute("data-theme");
+    } else {
+        document.documentElement.setAttribute("data-theme", id);
+    }
+
+    document.querySelectorAll(".theme-dot").forEach(dot => {
+        dot.classList.toggle("active", dot.dataset.theme === id);
+        dot.classList.toggle("locked", !me.owned.themes && dot.dataset.theme !== "violet");
+    });
+
+    renderShopRow();
+}
+
+function chooseTheme(id) {
+
+    if (id !== "violet" && !me.owned.themes) {
+        offerProduct("themes");
+        return;
+    }
+
+    selectedTheme = id;
+    saveTheme(id);
+    paintTheme();
+}
+
+// Кнопки покупки на главном экране
+function renderShopRow() {
+
+    if (!shopRow) return;
+
+    shopRow.innerHTML = "";
+
+    ["themes", "stats"].forEach(product => {
+
+        if (me.owned[product]) return;
+
+        const btn = el(
+            "button",
+            "custom-button",
+            "⭐ " + PRODUCT_INFO[product].title + " — " + me.prices[product] + " Stars"
+        );
+
+        btn.style.marginBottom = "10px";
+        btn.addEventListener("click", () => offerProduct(product));
+
+        shopRow.appendChild(btn);
+    });
+
+    if (me.owned.themes && me.owned.stats) {
+
+        const note = el("p", "hint", "Все функции открыты ✓");
+        note.style.textAlign = "center";
+        shopRow.appendChild(note);
+    }
+}
+
+function initThemes() {
+
+    selectedTheme = readSavedTheme();
+
+    const picker = el("div", "theme-picker");
+    picker.appendChild(el("span", "", "Тема:"));
+
+    THEMES.forEach(theme => {
+
+        const dot = el("button", "theme-dot");
+        dot.style.background = theme.color;
+        dot.dataset.theme = theme.id;
+        dot.setAttribute("aria-label", theme.name);
+        dot.addEventListener("click", () => chooseTheme(theme.id));
+
+        picker.appendChild(dot);
+    });
+
+    homeScreen.appendChild(picker);
+
+    shopRow = el("div");
+    shopRow.style.marginTop = "18px";
+    homeScreen.appendChild(shopRow);
+
+    paintTheme();
+
+    // Узнаём у сервера, что куплено
+    refreshMe();
+}
+
+// Запоминаем ответ сервера о покупках
+function applyMe(data) {
+
+    if (!data || !data.owned) return;
+
+    me = {
+        owned: { themes: !!data.owned.themes, stats: !!data.owned.stats },
+        prices: data.prices || me.prices
+    };
+
+    paintTheme();
+}
+
+async function refreshMe() {
+
+    try {
+
+        applyMe(await api("/api/me"));
+
+    } catch (error) {
+        // Вне Telegram или нет связи — остаёмся с текущим состоянием
+    }
+
+    paintTheme();
+
+    if (!statsScreen.classList.contains("hidden")) {
+        loadStats();
+    }
+}
+
+function sleep(ms) {
+    return new Promise(resolve => setTimeout(resolve, ms));
+}
+
+// Предложение купить функцию
+function offerProduct(product) {
+
+    const info = PRODUCT_INFO[product];
+    const price = me.prices[product];
+
+    const message = info.text + " Цена: " + price + " Stars.";
+
+    if (tg && tg.showPopup) {
+
+        try {
+
+            tg.showPopup({
+                title: info.title,
+                message: message,
+                buttons: [
+                    { id: "buy", type: "default", text: "Открыть за " + price + " Stars" },
+                    { type: "cancel" }
+                ]
+            }, buttonId => {
+                if (buttonId === "buy") buyProduct(product);
+            });
+
+        } catch (error) {
+            buyProduct(product);
+        }
+
+        return;
+    }
+
+    notify(message + " Открой приложение в Telegram, чтобы купить.");
+}
+
+async function buyProduct(product) {
+
+    try {
+
+        const result = await api("/api/invoice", "POST", { product: product });
+
+        if (result.owned) {
+            await refreshMe();
+            return;
+        }
+
+        if (!tg || !tg.openInvoice) {
+            notify("Обнови Telegram до последней версии, чтобы оплатить.");
+            return;
+        }
+
+        tg.openInvoice(result.link, async status => {
+
+            if (status === "paid") {
+                await waitForProduct(product);
+            } else if (status === "failed") {
+                notify("Оплата не прошла. Попробуй ещё раз.");
+            }
+        });
+
+    } catch (error) {
+
+        notify(error.message);
+    }
+}
+
+// Платёж обрабатывается за секунду-две: ждём, пока сервер его запишет
+async function waitForProduct(product) {
+
+    for (let i = 0; i < 8 && !me.owned[product]; i++) {
+
+        await refreshMe();
+
+        if (!me.owned[product]) await sleep(1000);
+    }
+
+    if (me.owned[product]) {
+        notify("Готово! «" + PRODUCT_INFO[product].title + "» открыто. Спасибо за поддержку.");
+    } else {
+        notify("Оплата получена. Функция включится в течение минуты. Если не появится, перезапусти приложение или напиши боту /paysupport.");
+    }
+}
+
 // ========================================
 // ДАННЫЕ ТЕСТА
 // ========================================
@@ -103,6 +384,24 @@ let selectedQuestions = [];
 let currentQuestion = null;
 let answerLocked = false;
 let publishing = false;
+
+const MAX_CUSTOM = 3;
+
+// Вопрос из выбранных: либо из базы, либо свой
+function itemData(item) {
+
+    if (item.custom) {
+        return { question: item.custom.text, options: item.custom.options };
+    }
+
+    const q = questionBank.find(x => x.id === item.questionId);
+
+    return q ? { question: q.question, options: q.options } : null;
+}
+
+function customCount() {
+    return selectedQuestions.filter(item => item.custom).length;
+}
 
 // ========================================
 // ПЕРЕМЕШИВАНИЕ ВОПРОСОВ
@@ -263,6 +562,116 @@ function renderQuestion() {
 
         showNextQuestion();
     });
+
+    // Добавление своего вопроса
+    if (customCount() < MAX_CUSTOM) {
+
+        const customBtn = el(
+            "button",
+            "custom-button",
+            "＋ Добавить свой вопрос (" + customCount() + "/" + MAX_CUSTOM + ")"
+        );
+
+        customBtn.addEventListener("click", showCustomForm);
+
+        questionFlow.appendChild(customBtn);
+    }
+}
+
+// ========================================
+// СВОЙ ВОПРОС
+// ========================================
+
+function showCustomForm() {
+
+    questionFlow.innerHTML = "";
+
+    questionFlow.appendChild(el("h2", "question-title", "Свой вопрос"));
+
+    questionFlow.appendChild(el("label", "field-label", "Текст вопроса (до 120 символов)"));
+
+    const textInput = el("input", "text-input");
+    textInput.type = "text";
+    textInput.maxLength = 120;
+    textInput.placeholder = "Например: Какой у меня любимый цвет?";
+    questionFlow.appendChild(textInput);
+
+    questionFlow.appendChild(el("label", "field-label", "4 варианта ответа (до 50 символов). Отметь кружком правильный."));
+
+    const optionInputs = [];
+    const radios = [];
+
+    for (let i = 0; i < 4; i++) {
+
+        const row = el("div", "option-edit");
+
+        const radio = el("input");
+        radio.type = "radio";
+        radio.name = "customCorrect";
+        radio.checked = i === 0;
+        radios.push(radio);
+
+        const input = el("input", "text-input");
+        input.type = "text";
+        input.maxLength = 50;
+        input.placeholder = "Вариант " + (i + 1);
+        optionInputs.push(input);
+
+        row.appendChild(radio);
+        row.appendChild(input);
+
+        questionFlow.appendChild(row);
+    }
+
+    questionFlow.appendChild(el(
+        "p",
+        "hint",
+        "Свой вопрос заменит один из случайных. Всего в тесте может быть до " +
+        MAX_CUSTOM + " своих вопросов."
+    ));
+
+    const addBtn = el("button", "start-button", "Добавить в тест");
+    questionFlow.appendChild(addBtn);
+
+    const cancelBtn = el("button", "secondary-button", "Отмена");
+    questionFlow.appendChild(cancelBtn);
+
+    cancelBtn.addEventListener("click", renderQuestion);
+
+    addBtn.addEventListener("click", () => {
+
+        const text = textInput.value.replace(/\s+/g, " ").trim();
+        const options = optionInputs.map(i => i.value.replace(/\s+/g, " ").trim());
+
+        if (!text) {
+            notify("Напиши текст вопроса.");
+            return;
+        }
+
+        if (options.some(o => !o)) {
+            notify("Заполни все 4 варианта ответа.");
+            return;
+        }
+
+        if (new Set(options.map(o => o.toLowerCase())).size !== 4) {
+            notify("Варианты ответа должны отличаться.");
+            return;
+        }
+
+        const correct = radios.findIndex(r => r.checked);
+
+        selectedQuestions.push({
+            custom: { text: text, options: options },
+            answerIndex: correct
+        });
+
+        // Вопрос из базы, который показывали, возвращаем обратно в очередь
+        if (currentQuestion) {
+            availableQuestions.unshift(currentQuestion);
+        }
+
+        showNextQuestion();
+    });
 }
 
 // ========================================
@@ -332,103 +741,68 @@ function showFinishScreen() {
 
 function showPreview() {
 
-    let previewHTML = `
+    questionFlow.innerHTML = "";
 
-        <h2 class="question-title">
-            Проверь свои ответы
-        </h2>
+    questionFlow.appendChild(el("h2", "question-title", "Проверь свои ответы"));
 
-        <p class="progress-text">
-            Выбрано вопросов: ${selectedQuestions.length} из 10
-        </p>
-
-    `;
+    questionFlow.appendChild(el(
+        "p",
+        "progress-text",
+        "Выбрано вопросов: " + selectedQuestions.length + " из 10"
+    ));
 
     selectedQuestions.forEach((selected, questionIndex) => {
 
-        const question = questionBank.find(
-            q => q.id === selected.questionId
-        );
+        const data = itemData(selected);
 
-        if (!question) return;
+        if (!data) return;
 
-        previewHTML += `
+        const card = el("div", "preview-card");
 
-            <div class="preview-card">
+        const title = el("h3", "", (questionIndex + 1) + ". " + data.question);
 
-                <h3>
-                    ${questionIndex + 1}. ${question.question}
-                </h3>
+        if (selected.custom) {
+            title.appendChild(el("span", "badge", "свой"));
+        }
 
-                <div class="preview-options">
+        card.appendChild(title);
 
-                    ${question.options.map((option, optionIndex) => `
+        const options = el("div", "preview-options");
 
-                        <button
+        data.options.forEach((option, optionIndex) => {
 
-                            class="preview-option ${
-                                selected.answerIndex === optionIndex
-                                    ? "selected"
-                                    : ""
-                            }"
+            const button = el(
+                "button",
+                "preview-option" + (selected.answerIndex === optionIndex ? " selected" : ""),
+                option
+            );
 
-                            data-question="${questionIndex}"
+            // Изменение выбранного ответа
+            button.addEventListener("click", () => {
 
-                            data-answer="${optionIndex}"
+                selectedQuestions[questionIndex].answerIndex = optionIndex;
 
-                        >
+                const scrollY = window.scrollY;
 
-                            ${option}
+                showPreview();
 
-                        </button>
+                window.scrollTo(0, scrollY);
+            });
 
-                    `).join("")}
+            options.appendChild(button);
+        });
 
-                </div>
+        card.appendChild(options);
 
-            </div>
-
-        `;
+        questionFlow.appendChild(card);
     });
 
     // Кнопка публикации
-    previewHTML += `
+    const confirmBtn = el("button", "start-button", "Опубликовать тест");
+    confirmBtn.id = "confirmBtn";
+    confirmBtn.addEventListener("click", publishTest);
 
-        <button class="start-button" id="confirmBtn">
-
-            Опубликовать тест
-
-        </button>
-
-    `;
-
-    questionFlow.innerHTML = previewHTML;
-
-    // Изменение выбранных ответов
-    document.querySelectorAll(".preview-option").forEach(button => {
-
-        button.addEventListener("click", () => {
-
-            const questionIndex =
-                Number(button.dataset.question);
-
-            const answerIndex =
-                Number(button.dataset.answer);
-
-            selectedQuestions[questionIndex].answerIndex =
-                answerIndex;
-
-            const scrollY = window.scrollY;
-
-            showPreview();
-
-            window.scrollTo(0, scrollY);
-
-        });
-    });
-
-    // Публикация теста
-    document.getElementById("confirmBtn").addEventListener("click", publishTest);
+    questionFlow.appendChild(confirmBtn);
 }
 
 // ========================================
@@ -438,10 +812,20 @@ function showPreview() {
 function buildTestPayload() {
 
     return {
-        questions: selectedQuestions.map(item => ({
-            questionId: item.questionId,
-            correctAnswerIndex: item.answerIndex
-        }))
+        questions: selectedQuestions.map(item => {
+
+            if (item.custom) {
+                return {
+                    custom: item.custom,
+                    correctAnswerIndex: item.answerIndex
+                };
+            }
+
+            return {
+                questionId: item.questionId,
+                correctAnswerIndex: item.answerIndex
+            };
+        })
     };
 }
 
@@ -491,14 +875,7 @@ function showPublished(link) {
 
     const shareBtn = el("button", "start-button", "Отправить друзьям");
     shareBtn.addEventListener("click", () => {
-        const shareUrl =
-            "https://t.me/share/url?url=" + encodeURIComponent(link) +
-            "&text=" + encodeURIComponent("Проверь, насколько хорошо ты меня знаешь!");
-        if (tg && tg.openTelegramLink) {
-            tg.openTelegramLink(shareUrl);
-        } else {
-            window.open(shareUrl, "_blank");
-        }
+        shareToTelegram(link, "Проверь, насколько хорошо ты меня знаешь!");
     });
     questionFlow.appendChild(shareBtn);
 
@@ -558,6 +935,150 @@ function makeRow(name, meta, score) {
     return row;
 }
 
+// Дополнительные блоки статистики создаём один раз
+function addStatsSection(id, title) {
+
+    const box = el("div", "stats-history");
+    box.appendChild(el("h3", "", title));
+
+    const content = el("div");
+    content.id = id;
+    content.appendChild(el("p", "empty-stats", "Загрузка..."));
+    box.appendChild(content);
+
+    statsScreen.appendChild(box);
+}
+
+addStatsSection("scoreChart", "Какие баллы получают друзья");
+addStatsSection("hardQuestions", "Где друзья ошибаются чаще всего");
+addStatsSection("easyQuestions", "Что друзья знают лучше всего");
+
+function extraSections() {
+    return ["scoreChart", "hardQuestions", "easyQuestions"]
+        .map(id => document.getElementById(id).parentNode);
+}
+
+function showUnlockedStats() {
+
+    const sections = extraSections();
+
+    sections.forEach(box => box.classList.remove("hidden"));
+
+    sections[0].querySelector("h3").textContent = "Какие баллы получают друзья";
+}
+
+function showLockedStats() {
+
+    const sections = extraSections();
+
+    sections[1].classList.add("hidden");
+    sections[2].classList.add("hidden");
+    sections[0].classList.remove("hidden");
+
+    sections[0].querySelector("h3").textContent = "Расширенная статистика";
+
+    const box = document.getElementById("scoreChart");
+
+    box.innerHTML = "";
+
+    box.appendChild(el(
+        "p",
+        "hint",
+        "Какие баллы получают друзья, на каких вопросах они ошибаются " +
+        "чаще всего и что знают лучше всего. Открывается навсегда."
+    ));
+
+    const btn = el("button", "start-button", "Открыть за " + me.prices.stats + " Stars");
+
+    btn.addEventListener("click", () => offerProduct("stats"));
+
+    box.appendChild(btn);
+}
+
+function questionLabel(stat) {
+
+    if (stat.text) return stat.text;
+
+    const q = questionBank.find(x => x.id === stat.questionId);
+
+    return q ? q.question : "Вопрос №" + stat.questionId;
+}
+
+function makeQuestionStat(stat) {
+
+    const percent = Math.round(stat.right / stat.total * 100);
+
+    const box = el("div", "qstat");
+    box.appendChild(el("div", "qstat-text", questionLabel(stat)));
+
+    const track = el("div", "qstat-track");
+    const fill = el("div", "qstat-fill");
+    fill.style.width = percent + "%";
+    track.appendChild(fill);
+    box.appendChild(track);
+
+    box.appendChild(el(
+        "div",
+        "qstat-meta",
+        "Верно: " + percent + "% (" + stat.right + " из " + stat.total + ")"
+    ));
+
+    return box;
+}
+
+function renderScoreChart(distribution, totalAttempts) {
+
+    const container = document.getElementById("scoreChart");
+
+    container.innerHTML = "";
+
+    if (!totalAttempts) {
+        container.appendChild(el("p", "empty-stats", "Пока нет результатов."));
+        return;
+    }
+
+    const max = Math.max(...distribution, 1);
+
+    const chart = el("div", "chart");
+    const labels = el("div", "chart-labels");
+
+    distribution.forEach((count, score) => {
+
+        const col = el("div", "chart-col");
+        col.appendChild(el("div", "chart-count", count ? String(count) : ""));
+
+        const bar = el("div", "chart-bar" + (count ? "" : " zero"));
+        bar.style.height = Math.max(3, Math.round(count / max * 100)) + "px";
+        col.appendChild(bar);
+
+        chart.appendChild(col);
+
+        labels.appendChild(el("span", "", String(score)));
+    });
+
+    container.appendChild(chart);
+    container.appendChild(labels);
+}
+
+function renderQuestionStats(questionStats) {
+
+    const hardBox = document.getElementById("hardQuestions");
+    const easyBox = document.getElementById("easyQuestions");
+
+    const sorted = questionStats.filter(s => s.total > 0);
+
+    const hard = sorted.filter(s => s.right < s.total).slice(0, 5);
+
+    const hardKeys = new Set(hard.map(s => s.questionId + "|" + s.text));
+
+    const easy = [...sorted].reverse()
+        .filter(s => s.right > 0 && !hardKeys.has(s.questionId + "|" + s.text))
+        .slice(0, 3);
+
+    fillList(hardBox, hard.map(makeQuestionStat), "Пока нет данных.");
+    fillList(easyBox, easy.map(makeQuestionStat), "Пока нет данных.");
+}
+
 async function loadStats() {
 
     const history = document.getElementById("statsHistory");
@@ -580,6 +1101,16 @@ async function loadStats() {
             "Пока нет результатов. Создай тест и отправь его друзьям!"
         );
 
+        applyMe(data);
+
+        if (data.owned && data.owned.stats === false) {
+            showLockedStats();
+        } else {
+            showUnlockedStats();
+            renderScoreChart(data.distribution || [], data.totalAttempts);
+            renderQuestionStats(data.questionStats || []);
+        }
+
         fillList(
             myTests,
             data.tests.map(t => {
@@ -591,11 +1122,7 @@ async function loadStats() {
                 const btn = el("button", "row-score", "Поделиться");
                 btn.style.cssText = "background:none;border:none;font-size:13px;cursor:pointer;";
                 btn.addEventListener("click", () => {
-                    const shareUrl =
-                        "https://t.me/share/url?url=" + encodeURIComponent(t.link) +
-                        "&text=" + encodeURIComponent("Проверь, насколько хорошо ты меня знаешь!");
-                    if (tg && tg.openTelegramLink) tg.openTelegramLink(shareUrl);
-                    else window.open(shareUrl, "_blank");
+                    shareToTelegram(t.link, "Проверь, насколько хорошо ты меня знаешь!");
                 });
                 row.appendChild(btn);
                 return row;
@@ -691,12 +1218,18 @@ let participantAnswers = [];
 let participantIndex = 0;
 let participantSelected = null;
 let participantSending = false;
+let participantAnonymous = false;
 
 const participantFlow = document.getElementById("participantFlow");
 const participantFinish = document.getElementById("participantFinish");
 const participantOptions = document.getElementById("participantOptions");
 const participantNextBtn = document.getElementById("participantNextBtn");
 const creatorNameEl = document.getElementById("creatorName");
+
+// Экран перед началом теста (создаём в JS)
+const participantIntro = el("div", "hidden");
+participantIntro.id = "participantIntro";
+participantFlow.parentNode.insertBefore(participantIntro, participantFlow);
 
 // Получаем номер теста из ссылки
 function getTestIdFromLink() {
@@ -709,12 +1242,35 @@ function getTestIdFromLink() {
     return /^[a-z0-9]{4,16}$/.test(id) ? id : null;
 }
 
+// Вопросы теста в виде { question, options }
+function buildParticipantQuestions(test) {
+
+    const list = [];
+
+    for (const item of test.items) {
+
+        if (item.text) {
+            list.push({ question: item.text, options: item.options });
+            continue;
+        }
+
+        const q = questionBank.find(x => x.id === item.id);
+
+        if (!q) return null;
+
+        list.push({ question: q.question, options: q.options });
+    }
+
+    return list;
+}
+
 async function startParticipant(testId) {
 
     showScreen("participant");
 
     participantFlow.classList.add("hidden");
     participantFinish.classList.add("hidden");
+    participantIntro.classList.add("hidden");
 
     try {
 
@@ -730,28 +1286,21 @@ async function startParticipant(testId) {
 
         creatorNameEl.textContent = "Тест от " + test.creatorName;
 
+        participantQuestions = buildParticipantQuestions(test);
+
+        if (!participantQuestions) {
+            creatorNameEl.textContent = "";
+            showNotice("Этот тест создан в другой версии приложения. Попроси друга создать новый.");
+            return;
+        }
+
         // Если тест уже пройден, показываем прошлый результат
         if (test.previous) {
             showParticipantResult(test.previous, true);
             return;
         }
 
-        participantQuestions = test.questionIds
-            .map(id => questionBank.find(q => q.id === id))
-            .filter(Boolean);
-
-        if (participantQuestions.length !== test.questionIds.length) {
-            creatorNameEl.textContent = "";
-            showNotice("Этот тест создан в другой версии приложения. Попроси друга создать новый.");
-            return;
-        }
-
-        participantAnswers = [];
-        participantIndex = 0;
-
-        participantFlow.classList.remove("hidden");
-
-        renderParticipantQuestion();
+        showIntro();
 
     } catch (error) {
 
@@ -760,9 +1309,47 @@ async function startParticipant(testId) {
     }
 }
 
+function showIntro() {
+
+    participantIntro.innerHTML = "";
+    participantIntro.classList.remove("hidden");
+
+    const card = el("div", "info-card");
+    card.appendChild(el("strong", "", "10 вопросов о " + participantTest.creatorName));
+    card.appendChild(el("p", "", "Выбирай ответ, который, как ты думаешь, выбрал(а) " + participantTest.creatorName + ". Пройти тест можно один раз."));
+    participantIntro.appendChild(card);
+
+    const toggle = el("label", "toggle-row");
+    const checkbox = el("input");
+    checkbox.type = "checkbox";
+    toggle.appendChild(checkbox);
+
+    const label = el("div", "", "Пройти анонимно");
+    label.appendChild(el("small", "", "Создатель теста увидит результат, но не твоё имя."));
+    toggle.appendChild(label);
+
+    participantIntro.appendChild(toggle);
+
+    const startBtn = el("button", "start-button", "Начать тест →");
+    startBtn.addEventListener("click", () => {
+
+        participantAnonymous = checkbox.checked;
+
+        participantAnswers = [];
+        participantIndex = 0;
+
+        participantIntro.classList.add("hidden");
+        participantFlow.classList.remove("hidden");
+
+        renderParticipantQuestion();
+    });
+    participantIntro.appendChild(startBtn);
+}
+
 function showNotice(text) {
 
     participantFlow.classList.add("hidden");
+    participantIntro.classList.add("hidden");
     participantFinish.classList.remove("hidden");
     participantFinish.innerHTML = "";
 
@@ -849,7 +1436,7 @@ participantNextBtn.addEventListener("click", async () => {
         const result = await api(
             "/api/tests/" + participantTest.id + "/submit",
             "POST",
-            { answers: participantAnswers }
+            { answers: participantAnswers, anonymous: participantAnonymous }
         );
 
         showParticipantResult(result, result.alreadyPassed);
@@ -872,6 +1459,7 @@ participantNextBtn.addEventListener("click", async () => {
 function showParticipantResult(result, already) {
 
     participantFlow.classList.add("hidden");
+    participantIntro.classList.add("hidden");
     participantFinish.classList.remove("hidden");
     participantFinish.innerHTML = "";
 
@@ -881,9 +1469,18 @@ function showParticipantResult(result, already) {
     card.appendChild(el("p", "", "Столько вопросов о " + participantTest.creatorName + " ты угадал(а)."));
     participantFinish.appendChild(card);
 
-    participantQuestions = participantTest.questionIds
-        .map(id => questionBank.find(q => q.id === id))
-        .filter(Boolean);
+    // Поделиться результатом
+    const shareBtn = el("button", "start-button", "Поделиться результатом");
+    shareBtn.style.marginBottom = "18px";
+    shareBtn.addEventListener("click", () => {
+        shareToTelegram(
+            participantTest.botLink,
+            "Я угадал(а) " + result.score + " из " + result.total +
+            " вопросов о " + participantTest.creatorName +
+            "! А ты хорошо знаешь своих друзей? Создай свой тест:"
+        );
+    });
+    participantFinish.appendChild(shareBtn);
 
     participantQuestions.forEach((question, i) => {
 
@@ -911,6 +1508,8 @@ function showParticipantResult(result, already) {
 // ЗАПУСК
 // ========================================
 
+initThemes();
+
 const linkedTestId = getTestIdFromLink();
 
 if (linkedTestId) {
@@ -920,4 +1519,4 @@ if (linkedTestId) {
 } else {
 
     showScreen("home");
-}
+            }
