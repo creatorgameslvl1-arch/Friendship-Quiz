@@ -1,0 +1,298 @@
+/* ==========================================================
+   extra.css — дополнения версии 2 (подключается автоматически из app.js)
+   Ваш style.css не меняется.
+   ========================================================== */
+
+:root {
+    --accent: #a78bfa;
+    --accent-soft: #302742;
+    --accent-light: #cbb8ff;
+}
+
+/* ----- Выбор темы ----- */
+
+.theme-picker {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 14px;
+    margin-top: 34px;
+    color: #92929d;
+    font-size: 12px;
+}
+
+.theme-dot {
+    width: 30px;
+    height: 30px;
+    border-radius: 50%;
+    border: 3px solid transparent;
+    cursor: pointer;
+    padding: 0;
+}
+
+.theme-dot.active {
+    border-color: #ffffff;
+}
+
+/* ----- Свой вопрос ----- */
+
+.custom-button {
+    width: 100%;
+    padding: 14px;
+    margin-top: 4px;
+    background: transparent;
+    border: 1px dashed #4a4a5e;
+    border-radius: 14px;
+    color: var(--accent-light);
+    font-size: 14px;
+    cursor: pointer;
+}
+
+.field-label {
+    display: block;
+    color: #9999a5;
+    font-size: 12px;
+    margin: 14px 0 6px;
+}
+
+.text-input {
+    width: 100%;
+    padding: 14px;
+    border: 1px solid #33333e;
+    border-radius: 12px;
+    background: #19191f;
+    color: #ffffff;
+    font-size: 15px;
+    font-family: inherit;
+    outline: none;
+}
+
+.text-input:focus {
+    border-color: var(--accent);
+}
+
+.option-edit {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    margin-bottom: 10px;
+}
+
+.option-edit input[type="radio"] {
+    width: 22px;
+    height: 22px;
+    accent-color: var(--accent);
+    flex-shrink: 0;
+}
+
+.option-edit .text-input {
+    flex: 1;
+}
+
+.hint {
+    color: #7c7c8a;
+    font-size: 12px;
+    line-height: 1.5;
+    margin: 8px 0 16px;
+}
+
+.badge {
+    display: inline-block;
+    margin-left: 8px;
+    padding: 2px 8px;
+    border-radius: 8px;
+    background: var(--accent-soft);
+    color: var(--accent-light);
+    font-size: 11px;
+    font-weight: 700;
+    vertical-align: middle;
+}
+
+/* ----- Анонимность ----- */
+
+.toggle-row {
+    display: flex;
+    align-items: flex-start;
+    gap: 14px;
+    padding: 16px;
+    margin: 18px 0;
+    border-radius: 14px;
+    background: #19191f;
+    border: 1px solid #292932;
+    cursor: pointer;
+    font-size: 14px;
+    line-height: 1.5;
+}
+
+.toggle-row input {
+    width: 22px;
+    height: 22px;
+    margin-top: 2px;
+    accent-color: var(--accent);
+    flex-shrink: 0;
+}
+
+.toggle-row small {
+    display: block;
+    color: #92929d;
+    font-size: 12px;
+    margin-top: 4px;
+}
+
+/* ----- Диаграмма баллов ----- */
+
+.chart {
+    display: flex;
+    align-items: flex-end;
+    gap: 6px;
+    height: 130px;
+    padding-top: 6px;
+}
+
+.chart-col {
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    justify-content: flex-end;
+    align-items: center;
+    height: 100%;
+}
+
+.chart-bar {
+    width: 100%;
+    min-height: 3px;
+    border-radius: 6px 6px 0 0;
+    background: var(--accent);
+}
+
+.chart-bar.zero {
+    background: #2d2d3b;
+}
+
+.chart-count {
+    font-size: 11px;
+    color: #9999a5;
+    margin-bottom: 4px;
+}
+
+.chart-labels {
+    display: flex;
+    gap: 6px;
+    margin-top: 6px;
+}
+
+.chart-labels span {
+    flex: 1;
+    text-align: center;
+    font-size: 11px;
+    color: #7c7c8a;
+}
+
+/* ----- Вопросы: где ошибаются ----- */
+
+.qstat {
+    padding: 12px 0;
+    border-bottom: 1px solid #292932;
+}
+
+.qstat:last-child {
+    border-bottom: none;
+}
+
+.qstat-text {
+    font-size: 14px;
+    line-height: 1.4;
+    margin-bottom: 8px;
+}
+
+.qstat-track {
+    height: 8px;
+    border-radius: 6px;
+    background: #2d2d3b;
+    overflow: hidden;
+}
+
+.qstat-fill {
+    height: 100%;
+    background: var(--accent);
+    border-radius: 6px;
+}
+
+.qstat-meta {
+    color: #92929d;
+    font-size: 12px;
+    margin-top: 6px;
+}
+
+/* ----- Темы: переопределение акцентных цветов ----- */
+
+[data-theme="ocean"] { --accent: #38bdf8; --accent-soft: #14323f; --accent-light: #bae6fd; }
+[data-theme="ocean"] .welcome-label,
+[data-theme="ocean"] .back-button,
+[data-theme="ocean"] .progress-text,
+[data-theme="ocean"] .skip-button,
+[data-theme="ocean"] .stat-card h3,
+[data-theme="ocean"] .list-row .row-score,
+[data-theme="ocean"] .big-score,
+[data-theme="ocean"] .row-score { color: #38bdf8; }
+[data-theme="ocean"] .logo,
+[data-theme="ocean"] .start-button,
+[data-theme="ocean"] .progress-fill,
+[data-theme="ocean"] .menu-card.primary { background: #38bdf8; }
+[data-theme="ocean"] .menu-card.primary { border-color: #38bdf8; }
+[data-theme="ocean"] .answer-option:active { background: #14323f; }
+[data-theme="ocean"] .preview-option.selected { border-color: #38bdf8; background: #14323f; color: #bae6fd; }
+[data-theme="ocean"] #participantOptions .answer-option.selected { border-color: #38bdf8; background: #14323f; }
+[data-theme="ocean"] .link-box, [data-theme="ocean"] .notice { color: #bae6fd; }
+[data-theme="ocean"] .stats-history .row-score { color: #38bdf8; }
+
+[data-theme="sunset"] { --accent: #fb923c; --accent-soft: #3b2616; --accent-light: #fed7aa; }
+[data-theme="sunset"] .welcome-label,
+[data-theme="sunset"] .back-button,
+[data-theme="sunset"] .progress-text,
+[data-theme="sunset"] .skip-button,
+[data-theme="sunset"] .stat-card h3,
+[data-theme="sunset"] .list-row .row-score,
+[data-theme="sunset"] .big-score,
+[data-theme="sunset"] .row-score { color: #fb923c; }
+[data-theme="sunset"] .logo,
+[data-theme="sunset"] .start-button,
+[data-theme="sunset"] .progress-fill,
+[data-theme="sunset"] .menu-card.primary { background: #fb923c; }
+[data-theme="sunset"] .menu-card.primary { border-color: #fb923c; }
+[data-theme="sunset"] .answer-option:active { background: #3b2616; }
+[data-theme="sunset"] .preview-option.selected { border-color: #fb923c; background: #3b2616; color: #fed7aa; }
+[data-theme="sunset"] #participantOptions .answer-option.selected { border-color: #fb923c; background: #3b2616; }
+[data-theme="sunset"] .link-box, [data-theme="sunset"] .notice { color: #fed7aa; }
+[data-theme="sunset"] .stats-history .row-score { color: #fb923c; }
+
+[data-theme="mint"] { --accent: #4ade80; --accent-soft: #143323; --accent-light: #bbf7d0; }
+[data-theme="mint"] .welcome-label,
+[data-theme="mint"] .back-button,
+[data-theme="mint"] .progress-text,
+[data-theme="mint"] .skip-button,
+[data-theme="mint"] .stat-card h3,
+[data-theme="mint"] .list-row .row-score,
+[data-theme="mint"] .big-score,
+[data-theme="mint"] .row-score { color: #4ade80; }
+[data-theme="mint"] .logo,
+[data-theme="mint"] .start-button,
+[data-theme="mint"] .progress-fill,
+[data-theme="mint"] .menu-card.primary { background: #4ade80; }
+[data-theme="mint"] .menu-card.primary { border-color: #4ade80; }
+[data-theme="mint"] .answer-option:active { background: #143323; }
+[data-theme="mint"] .preview-option.selected { border-color: #4ade80; background: #143323; color: #bbf7d0; }
+[data-theme="mint"] #participantOptions .answer-option.selected { border-color: #4ade80; background: #143323; }
+[data-theme="mint"] .link-box, [data-theme="mint"] .notice { color: #bbf7d0; }
+[data-theme="mint"] .stats-history .row-score { color: #4ade80; }
+
+/* ----- Премиум: закрытые темы ----- */
+
+.theme-dot.locked {
+    opacity: 0.45;
+    border: 3px dashed #6a6a7e;
+}
+
+.theme-dot.locked.active {
+    border-color: #ffffff;
+}
