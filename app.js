@@ -1,4 +1,4 @@
-// ========================================
+ // ========================================
 // TELEGRAM MINI APP
 // ========================================
 
@@ -1264,6 +1264,51 @@ function buildParticipantQuestions(test) {
     return list;
 }
 
+// Рейтинг теста: кто лучше всех знает создателя
+function buildLeaderboardCard(lb, creatorName, emptyText) {
+
+    const box = el("div", "stats-history");
+    box.appendChild(el("h3", "", "Рейтинг: кто лучше знает " + creatorName));
+
+    const list = el("div");
+
+    if (!lb || !lb.total) {
+
+        list.appendChild(el("p", "empty-stats", emptyText));
+
+    } else {
+
+        lb.top.forEach(entry => {
+
+            const row = makeRow(
+                entry.rank + ". " + entry.name + (entry.isMe ? " (ты)" : ""),
+                null,
+                entry.score + "/10"
+            );
+
+            if (entry.isMe) row.classList.add("me-row");
+
+            list.appendChild(row);
+        });
+
+        if (lb.total > lb.top.length) {
+
+            const more = lb.total - lb.top.length;
+
+            list.appendChild(el(
+                "p",
+                "hint",
+                "и ещё " + more + " " + (more === 1 ? "участник" : "участников") +
+                (lb.myRank && lb.myRank > lb.top.length ? ". Твоё место: " + lb.myRank : "")
+            ));
+        }
+    }
+
+    box.appendChild(list);
+
+    return box;
+}
+
 async function startParticipant(testId) {
 
     showScreen("participant");
@@ -1281,6 +1326,12 @@ async function startParticipant(testId) {
         if (test.isOwner) {
             creatorNameEl.textContent = "Это твой собственный тест";
             showNotice("Свой тест пройти нельзя. Отправь ссылку друзьям, а результаты смотри в разделе «Статистика».");
+
+            participantFinish.insertBefore(
+                buildLeaderboardCard(test.leaderboard, "тебя", "Пока никто не прошёл этот тест."),
+                participantFinish.lastChild
+            );
+
             return;
         }
 
@@ -1296,6 +1347,7 @@ async function startParticipant(testId) {
 
         // Если тест уже пройден, показываем прошлый результат
         if (test.previous) {
+            test.previous.leaderboard = test.leaderboard;
             showParticipantResult(test.previous, true);
             return;
         }
@@ -1319,13 +1371,19 @@ function showIntro() {
     card.appendChild(el("p", "", "Выбирай ответ, который, как ты думаешь, выбрал(а) " + participantTest.creatorName + ". Пройти тест можно один раз."));
     participantIntro.appendChild(card);
 
+    participantIntro.appendChild(buildLeaderboardCard(
+        participantTest.leaderboard,
+        participantTest.creatorName,
+        "Пока никто не прошёл тест. Стань первым!"
+    ));
+
     const toggle = el("label", "toggle-row");
     const checkbox = el("input");
     checkbox.type = "checkbox";
     toggle.appendChild(checkbox);
 
     const label = el("div", "", "Пройти анонимно");
-    label.appendChild(el("small", "", "Создатель теста увидит результат, но не твоё имя."));
+    label.appendChild(el("small", "", "Твоё имя и результат видят создатель и другие участники теста. Анонимно: везде будет «Аноним»."));
     toggle.appendChild(label);
 
     participantIntro.appendChild(toggle);
@@ -1469,6 +1527,17 @@ function showParticipantResult(result, already) {
     card.appendChild(el("p", "", "Столько вопросов о " + participantTest.creatorName + " ты угадал(а)."));
     participantFinish.appendChild(card);
 
+    const lb = result.leaderboard;
+
+    if (lb && lb.myRank) {
+
+        card.appendChild(el(
+            "p",
+            "",
+            "Твоё место в рейтинге: " + lb.myRank + " из " + lb.total
+        ));
+    }
+
     // Поделиться результатом
     const shareBtn = el("button", "start-button", "Поделиться результатом");
     shareBtn.style.marginBottom = "18px";
@@ -1481,6 +1550,14 @@ function showParticipantResult(result, already) {
         );
     });
     participantFinish.appendChild(shareBtn);
+
+    if (lb) {
+        participantFinish.appendChild(buildLeaderboardCard(
+            lb,
+            participantTest.creatorName,
+            "Пока никто не прошёл тест."
+        ));
+    }
 
     participantQuestions.forEach((question, i) => {
 
@@ -1519,4 +1596,4 @@ if (linkedTestId) {
 } else {
 
     showScreen("home");
-            }
+}
