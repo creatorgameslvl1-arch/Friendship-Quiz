@@ -296,3 +296,13 @@
 .theme-dot.locked.active {
     border-color: #ffffff;
 }
+
+/* ----- Рейтинг теста: выделяем свою строку ----- */
+
+.me-row {
+    background: var(--accent-soft);
+    border-radius: 12px;
+    padding-left: 12px;
+    padding-right: 12px;
+    margin: 2px -12px;
+}
